@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Weather — ERA TECH TOOLS</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a0a0a;color:#d9d9d9;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;padding:16px}
+.wrap{max-width:640px;margin:0 auto}
+.back{display:inline-block;color:#c0c0c0;text-decoration:none;font-size:14px;margin-bottom:12px}
+h1{font-size:22px;color:#f0f0f0;margin-bottom:4px}
+.sub{color:#8a8a8a;font-size:13px;margin-bottom:16px}
+.card{background:#141414;border:1px solid #2a2a2a;border-radius:12px;padding:16px;margin-bottom:14px;animation:fadeUp .4s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+input{width:100%;background:#1a1a1a;border:1px solid #333;border-radius:10px;color:#eee;padding:12px;font-size:15px;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:#c0c0c0;box-shadow:0 0 0 3px rgba(192,192,192,.15)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{flex:1 1 30%;background:#c0c0c0;color:#000;border:none;border-radius:10px;font-weight:700;font-size:14px;min-height:44px;padding:10px 8px;cursor:pointer;transition:transform .1s;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn:active{transform:scale(.97)}
+.btn.dark{background:#222;color:#d9d9d9;border:1px solid #3a3a3a}
+.btn.on{background:#c0c0c0;color:#000;border-color:#c0c0c0}
+.btn:disabled{opacity:.5}
+.err{color:#ff8a8a;font-size:14px;margin-top:10px}
+.mut{color:#8a8a8a;font-size:13px}
+.item{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:10px;padding:12px;margin-bottom:10px;animation:fadeUp .3s ease both}
+.item h3{font-size:15px;color:#f0f0f0;margin-bottom:2px}
+.item p{font-size:13px;color:#b5b5b5;line-height:1.5}
+.item a{color:#c0c0c0}
+.tag{display:inline-block;background:#222;border:1px solid #3a3a3a;border-radius:20px;padding:2px 10px;font-size:11px;color:#c0c0c0;margin:4px 2px 0 0}
+code{background:#0d0d0d;border:1px solid #2a2a2a;border-radius:6px;padding:2px 7px;font-size:12px;color:#e8e8e8}
+img.thumb{width:100%;border-radius:8px;border:1px solid #2a2a2a;display:block;margin-bottom:8px}
+img.av{width:64px;height:64px;border-radius:50%;border:2px solid #3a3a3a}
+.big{font-size:34px;color:#f0f0f0;font-weight:700}
+footer{text-align:center;margin-top:22px;padding-bottom:10px}
+.brand{color:#8a8a8a;font-size:12px;line-height:1.7;margin-bottom:12px}
+.ch-btn{display:inline-flex;align-items:center;justify-content:center;background:#c0c0c0;color:#000;font-weight:700;padding:13px 22px;border-radius:10px;min-height:48px;text-decoration:none;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="back" href="../index.html">← Back to Tools</a>
+<h1>Live Weather</h1>
+<div class="sub">Real current weather and 7-day forecast for any city — powered by Open-Meteo.</div>
+<div class="card">
+<input id="city" type="text" placeholder="City name, e.g. Lahore, Karachi, Dubai">
+<div class="btnrow">
+<button class="btn" id="go">Search City</button>
+<button class="btn dark" id="loc">My Location</button>
+</div>
+<div class="err" id="err"></div>
+<div id="now" style="margin-top:12px"></div>
+<div id="days" style="margin-top:10px"></div>
+</div>
+<footer>
+<div class="brand">DEVELOPER : PROFESSOR | PARI<br>TEAM : ERA | FAMILY</div>
+<a class="ch-btn" href="https://whatsapp.com/channel/0029VbBGjOwHLHQS9vUIIl27" target="_blank" rel="noopener">★ Join WhatsApp Channel</a>
+</footer>
+</div>
+<script>
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmt(n){n=Number(n||0);if(n>=1000000)return (n/1000000).toFixed(1)+'M';if(n>=1000)return (n/1000).toFixed(1)+'K';return ''+n;}
+var WMO={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Fog',51:'Light drizzle',53:'Drizzle',55:'Dense drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Violent rain showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Thunderstorm with hail'};
+function wtxt(c){return WMO[c]||('Weather code '+c);}
+async function showWeather(lat,lon,label){
+$('err').textContent='';$('now').innerHTML='<p class="mut">Loading weather...</p>';$('days').innerHTML='';
+try{
+var u='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto';
+var r=await fetch(u);
+if(!r.ok)throw new Error('Weather API returned '+r.status);
+var d=await r.json();var c=d.current;
+$('now').innerHTML='<div class="item"><h3>'+esc(label)+'</h3><div class="big">'+Math.round(c.temperature_2m)+'°C</div><p>'+esc(wtxt(c.weather_code))+' · Feels like '+Math.round(c.apparent_temperature)+'°C</p><div><span class="tag">Humidity '+c.relative_humidity_2m+'%</span><span class="tag">Wind '+Math.round(c.wind_speed_10m)+' km/h</span><span class="tag">'+esc(String(c.time).replace('T',' '))+'</span></div></div>';
+var dy=d.daily;var h='';
+for(var i=0;i<dy.time.length;i++){
+h+='<div class="item"><h3>'+esc(dy.time[i])+'</h3><p>'+esc(wtxt(dy.weather_code[i]))+'</p><div><span class="tag">Max '+Math.round(dy.temperature_2m_max[i])+'°C</span><span class="tag">Min '+Math.round(dy.temperature_2m_min[i])+'°C</span>'+(dy.precipitation_probability_max&&dy.precipitation_probability_max[i]!=null?'<span class="tag">Rain '+dy.precipitation_probability_max[i]+'%</span>':'')+'</div></div>';
+}
+$('days').innerHTML='<p class="mut" style="margin-bottom:8px">7-day forecast</p>'+h;
+}catch(e){$('err').textContent='Weather load failed: '+e.message;$('now').innerHTML='';}
+}
+async function searchCity(){
+var q=$('city').value.trim();if(!q){$('err').textContent='Type a city name first.';return;}
+$('go').disabled=true;$('err').textContent='';$('now').innerHTML='<p class="mut">Finding city...</p>';
+try{
+var r=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=1');
+if(!r.ok)throw new Error('City search returned '+r.status);
+var d=await r.json();
+if(!d.results||!d.results.length)throw new Error('City not found. Check the spelling and try again.');
+var p=d.results[0];
+showWeather(p.latitude,p.longitude,p.name+', '+p.country);
+}catch(e){$('err').textContent=e.message;$('now').innerHTML='';}
+$('go').disabled=false;
+}
+$('go').addEventListener('click',searchCity);
+$('city').addEventListener('keydown',function(e){if(e.key==='Enter')searchCity();});
+$('loc').addEventListener('click',function(){
+if(!navigator.geolocation){$('err').textContent='Location is not supported on this device.';return;}
+$('now').innerHTML='<p class="mut">Getting your location...</p>';
+navigator.geolocation.getCurrentPosition(function(pos){showWeather(pos.coords.latitude.toFixed(4),pos.coords.longitude.toFixed(4),'Your Location');},function(){$('err').textContent='Location permission denied. Search your city instead.';$('now').innerHTML='';});
+});
+showWeather(31.558,74.35071,'Lahore, Pakistan');
+
+</script>
+</body>
+</html>
